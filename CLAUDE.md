@@ -48,9 +48,9 @@ The full reasoning (options considered, trade-offs) for each is in `docs/DECISIO
 - **No SSR of personal data:** components read `useProgress((s) => s.hydrated && …)` so server HTML and first client render match.
 - Content is authored in-repo, so rendered HTML is trusted (`Prose` uses `dangerouslySetInnerHTML`).
 
-## Claude judge (spec in `docs/JUDGE_SPEC.md`) — phase 1 built, phases 2–5 planned
+## Claude judge (spec in `docs/JUDGE_SPEC.md`) — phases 1–2 built, phases 3–5 planned
 
-Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Phase 1 (backend, rules, MCP, skill, workflow) exists; the UI (phases 2–5: `src/components/judge/`, `sheet.tsx`, `/attempts`, `/mock/results`, `client.ts`, `provider.tsx`, `prefs.ts`, `prompt.ts`) does not yet.**
+Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Phase 1 (backend, rules, MCP, skill, workflow) and phase 2 (question-page card, drawer, `sheet.tsx`, `client.ts`, `provider.tsx`, `prefs.ts`, `config.ts`) exist; `/attempts`, `/mock/results`, the queue panel, mock batching and `prompt.ts` do not yet.**
 
 - Routes: `/attempts` (queue, judged answers, weak answers) · `/mock/results?id=…` (live round results) · `POST /api/judge/trigger` (Firebase ID token, owner only) · `POST /api/judge/run-failed` (MCP bearer token) · `/api/mcp` (MCP server with `get_pending_attempts` and `save_verdicts`).
 - Files: `src/lib/judge/` (types, scoring, schema, render, `server/*`, client, provider), `src/components/judge/`, `src/components/ui/sheet.tsx`, `.claude/skills/prepos-judge/SKILL.md`, `.github/workflows/judge.yml`, `firestore.indexes.json`.
