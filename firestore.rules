@@ -8,7 +8,7 @@ service cloud.firestore {
     }
     // The owner's Firebase uid. Not a secret, but must match JUDGE_OWNER_UID.
     function isJudgeOwner(uid) {
-      return isUser(uid) && uid == 'REPLACE_WITH_OWNER_UID';
+      return isUser(uid) && uid == 'eAlCncHTLvTcDzpiEyUkI4nuIdk2';
     }
 
     // Progress document (unchanged behaviour).
