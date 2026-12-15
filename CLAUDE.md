@@ -48,6 +48,16 @@ The full reasoning (options considered, trade-offs) for each is in `docs/DECISIO
 - **No SSR of personal data:** components read `useProgress((s) => s.hydrated && …)` so server HTML and first client render match.
 - Content is authored in-repo, so rendered HTML is trusted (`Prose` uses `dangerouslySetInnerHTML`).
 
+## Planned: Claude judge (not built yet — spec in `docs/JUDGE_SPEC.md`)
+
+Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Planned, none of these exist yet.**
+
+- Routes: `/attempts` (queue, judged answers, weak answers) · `/mock/results?id=…` (live round results) · `POST /api/judge/trigger` (Firebase ID token, owner only) · `POST /api/judge/run-failed` (MCP bearer token) · `/api/mcp` (MCP server with `get_pending_attempts` and `save_verdicts`).
+- Files: `src/lib/judge/` (types, scoring, schema, render, `server/*`, client, provider), `src/components/judge/`, `src/components/ui/sheet.tsx`, `.claude/skills/prepos-judge/SKILL.md`, `.github/workflows/judge.yml`, `firestore.indexes.json`.
+- Firestore: subcollections `users/{uid}/attempts`, `mocks`, `runs` (rules in the spec; the server writes all statuses and verdicts).
+- Env (Vercel): `JUDGE_MCP_TOKEN`, `JUDGE_OWNER_UID`, `FIREBASE_SERVICE_ACCOUNT` (base64), `GITHUB_DISPATCH_TOKEN`, `NEXT_PUBLIC_JUDGE_OWNER_UID`. GitHub secrets: `CLAUDE_CODE_OAUTH_TOKEN`, `PREPOS_MCP_URL`, `JUDGE_MCP_TOKEN`. Never expose a token to the client or to logs; the repo and its Actions logs are public.
+- Rules of thumb: pages stay static (only `src/app/api/**` runs per request); the client never gets the reference answer; user answers render as text, verdicts as server-sanitized HTML; the whole feature hides when Firebase or the judge env vars are missing.
+
 ## Design system
 
 "Study notebook": cool paper + ink-blue, a highlighter-yellow accent used sparingly (answer reveal, revise state, `.hl-mark` underline stroke). Colors are CSS variables in `src/app/globals.css` (light + `.dark`) exposed as Tailwind colors: `paper surface sunken ink ink-2 ink-3 line line-strong blue blue-soft hl hl-soft hl-ink good good-soft`, plus `--lv-easy/medium/hard/advanced`. Fonts: `font-serif` (Literata) for headings and reading text, `font-sans` (Instrument Sans) for UI, `font-mono` (JetBrains Mono) for code. Rendered markdown uses the `.prose-q` class. Difficulty is shown with `LevelPips` (1–4 filled dots + label). Mobile-first: bottom nav on small screens, max reading width ~720px. Use these tokens; don't introduce new colors or fonts ad hoc.

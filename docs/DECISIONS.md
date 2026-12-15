@@ -135,3 +135,56 @@ Why PrepOS is built the way it is. One entry per decision: context, options cons
 **Decision.** Adopt the shadcn/ui pattern: source-owned components in `src/components/ui/` built on Radix primitives and `class-variance-authority`, configured by `components.json`. `globals.css` defines shadcn's semantic names (`--background`, `--primary`, `--muted`, `--accent`, …) as aliases of the notebook palette, so one token change restyles every control in both themes. Components use semantic classes (`bg-primary`, `bg-accent`, `text-muted-foreground`) and never hardcoded colors. Brand-specific roles stay as named tokens (`bg-hl`, `text-good`, `text-lv-hard`).
 
 **Trade-off.** More dependencies (Radix packages, CVA) and a larger component surface to maintain. In return, native-quality keyboard and screen-reader behavior comes from Radix, and the look stays in one place. The components are copied into the repo, so they can be edited freely rather than upgraded through a package.
+
+## D-16 Judging runs in GitHub Actions on the owner's Claude subscription
+
+**Context.** The owner wants typed answers scored by Claude with written feedback. There is no Anthropic API key and no wish to pay per token; the owner already has a Claude subscription. The repo is public, so Actions minutes are free but logs are public.
+
+**Options.**
+- Anthropic API called from a Vercel route — simplest, but needs an API key and per-token billing.
+- Scheduled tasks on the owner's Claude account — no key, but each task shows up in the sidebar and the schedule, not a click, decides when it runs.
+- Owner's own machine only ("judge my queue" in local Claude Code) — free and simple, but never works from a phone.
+- **A `workflow_dispatch` GitHub Action that runs `claude -p` with the subscription's OAuth token (`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`), triggered by the app.** ✅
+
+**Decision.** The app dispatches `.github/workflows/judge.yml`; the job runs the Claude Code CLI directly (not `claude-code-action`) so we control exactly what is logged, with only the two prepos MCP tools. Claude reads queued answers and saves verdicts through the MCP server; the app watches Firestore. The same MCP server also works from the owner's own Claude Code as a manual path. Full design in `docs/JUDGE_SPEC.md`.
+
+**Trade-off.** Judging takes a minute or more (runner start, CLI install) instead of seconds, and uses the subscription's usage window, so a failed or rejected run still costs quota. `--bare` cannot be used (it ignores the OAuth token), so the job loads the repo's `.claude/` config. Logs are public, so the workflow prints counts only and writes model output to a file that is never uploaded.
+
+## D-17 The first server-side code: route handlers and the Admin SDK
+
+**Context.** D-02 made every route static and D-05 kept all data client-side behind Firestore rules. Judging needs code that runs on request: verify who is calling, claim and write attempts the client may not change, and start a workflow with a secret token.
+
+**Options.**
+- Firebase Cloud Functions — separate deploy target and tooling.
+- A separate backend service — more to host.
+- **Next.js route handlers on Vercel using `firebase-admin`.** ✅
+
+**Decision.** Three routes under `src/app/api/` (`/api/mcp`, `/api/judge/trigger`, `/api/judge/run-failed`) on the Node.js runtime. Every page stays statically generated (D-02 still holds); only these routes run per request. Server modules import `server-only` and read secrets from Vercel env vars. The client may only create `queued` attempts; every status change and verdict is written by the server (Admin SDK bypasses rules).
+
+**Trade-off.** The app now has secrets, a service account and an attack surface it did not have. Mitigations: a dedicated least-privilege service account, constant-time token comparison, request-size limits, owner-only checks on the server as well as in the rules, and no secrets in the client bundle. Judge data lives in subcollections so the progress document (D-05, 1 MiB) is untouched.
+
+## D-18 Verdicts stored as sanitized HTML; the overall score is computed by the server
+
+**Context.** Claude's feedback is Markdown with code blocks. D-03 allows `dangerouslySetInnerHTML` only for trusted, in-repo content and says never to render user-submitted text that way. Model output derived from user text is not trusted, and models can be wrong at arithmetic.
+
+**Options.**
+- Store Markdown and render it in the browser — ships a renderer to the client and renders untrusted text there.
+- Store raw model HTML — an injection risk.
+- **Render on the server when saving, with the existing unified pipeline plus `rehype-sanitize`, and store only the sanitized HTML.** ✅
+
+**Decision.** `save_verdicts` converts each field to HTML (sanitize first, then syntax-highlight; no images; http(s) links only) and stores the result; the UI never renders raw model output, and the user's own answer is shown as plain text. Claude supplies four integer scores (1–5); the server computes the weighted overall (35/25/20/20, integer maths, one decimal) and the label, so the numbers are consistent and cannot be prompt-steered. Mock-round averages are computed the same way.
+
+**Trade-off.** A fixed rubric version is baked into stored verdicts (`rubricVersion`); changing weights later means old and new scores differ. HTML in documents is larger than Markdown. Sanitizer rules must be tested whenever the schema changes.
+
+## D-19 Judging is owner-only; everyone else gets a copy-prompt fallback without the reference answer
+
+**Context.** The judge spends the owner's subscription and writes to the owner's database. Others can sign in to PrepOS, but cannot be allowed to trigger runs. Showing them a useless disabled box would be poor, but giving them the reference answer to paste would spoil the practice.
+
+**Options.**
+- Let any signed-in user judge — spends the owner's quota, opens the trigger to abuse.
+- Hide the feature from everyone but the owner — simple, but no value for other users.
+- **Owner-only trigger and storage, with a copy-prompt fallback for signed-out and non-owner users.** ✅
+
+**Decision.** The owner is identified by `JUDGE_OWNER_UID` on the server (the token's uid must match) and by the same uid in the Firestore rules. `NEXT_PUBLIC_JUDGE_OWNER_UID` only decides which buttons the UI shows. Other users get **Copy prompt for Claude** and **Open in Claude** (`claude.ai/new?q=`, copy-only when the URL is too long). The prompt contains the question, their answer and the rubric, and **never the reference answer**; nothing is saved. The whole feature is hidden when Firebase or the judge env vars are missing (D-06).
+
+**Trade-off.** Fallback feedback comes from Claude's own knowledge without the reference, so it can be less aligned with the app's content. The owner uid appears in the rules text and a public env var; a uid is an identifier, not a secret.
