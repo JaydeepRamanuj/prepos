@@ -48,9 +48,9 @@ The full reasoning (options considered, trade-offs) for each is in `docs/DECISIO
 - **No SSR of personal data:** components read `useProgress((s) => s.hydrated && …)` so server HTML and first client render match.
 - Content is authored in-repo, so rendered HTML is trusted (`Prose` uses `dangerouslySetInnerHTML`).
 
-## Planned: Claude judge (not built yet — spec in `docs/JUDGE_SPEC.md`)
+## Claude judge (spec in `docs/JUDGE_SPEC.md`) — all five phases built
 
-Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Planned, none of these exist yet.**
+Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Phase 1 (backend, rules, MCP, skill, workflow) phase 2 (question-page card, drawer, `sheet.tsx`, `client.ts`, `provider.tsx`, `prefs.ts`, `config.ts`) and phase 3 (`/attempts`, `queue-panel.tsx`, `attempts-view.tsx`, owner-only nav link with queued badge) and phase 4 (mock answers in `MockSession.answers`, batch `finishMock`, `/mock/results` with `mock-results.tsx`) and phase 5 (`prompt.ts`, `fallback-card.tsx`: copy-prompt fallback for signed-out and non-owner users, no reference answer) exist. Setup in the spec's section 11 is still the owner's to do.**
 
 - Routes: `/attempts` (queue, judged answers, weak answers) · `/mock/results?id=…` (live round results) · `POST /api/judge/trigger` (Firebase ID token, owner only) · `POST /api/judge/run-failed` (MCP bearer token) · `/api/mcp` (MCP server with `get_pending_attempts` and `save_verdicts`).
 - Files: `src/lib/judge/` (types, scoring, schema, render, `server/*`, client, provider), `src/components/judge/`, `src/components/ui/sheet.tsx`, `.claude/skills/prepos-judge/SKILL.md`, `.github/workflows/judge.yml`, `firestore.indexes.json`.

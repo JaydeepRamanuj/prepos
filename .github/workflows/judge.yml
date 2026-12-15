@@ -1,0 +1,92 @@
+name: judge
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "PrepOS run id (created by the app; do not type by hand)"
+        required: true
+        type: string
+      model:
+        description: "Model alias"
+        required: true
+        type: choice
+        options: [opus, sonnet]
+        default: opus
+
+# One running + one waiting. cancel-in-progress is false so a running judge is never killed.
+concurrency:
+  group: judge
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      MODEL: ${{ inputs.model }}
+      CLAUDE_CODE_VERSION: "2.1.332"        # pinned: >2 weeks old; bump deliberately
+    steps:
+      - name: Check out (loads .claude/skills/prepos-judge)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Claude Code
+        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+
+      - name: Write MCP config
+        env:
+          PREPOS_MCP_URL: ${{ secrets.PREPOS_MCP_URL }}
+          JUDGE_MCP_TOKEN: ${{ secrets.JUDGE_MCP_TOKEN }}
+        run: |
+          umask 077
+          jq -n --arg url "$PREPOS_MCP_URL" --arg tok "$JUDGE_MCP_TOKEN" \
+            '{mcpServers:{prepos:{type:"http",url:$url,headers:{Authorization:("Bearer "+$tok)}}}}' \
+            > "$RUNNER_TEMP/mcp.json"
+
+      - name: Judge
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set +x                                   # never trace: the log is public
+          OUT="$RUNNER_TEMP/claude-out.json"       # model output stays on the runner, never uploaded
+          ERR="$RUNNER_TEMP/claude-err.txt"
+          set +e
+          timeout 13m claude -p \
+            "Use the prepos-judge skill. run_id: ${RUN_ID}. Judge everything the prepos MCP server returns for this run, exactly as the skill says. Reply with counts only." \
+            --mcp-config "$RUNNER_TEMP/mcp.json" --strict-mcp-config \
+            --allowedTools "mcp__prepos__get_pending_attempts,mcp__prepos__save_verdicts,Skill" \
+            --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch" \
+            --permission-mode dontAsk \
+            --model "$MODEL" \
+            --output-format json \
+            > "$OUT" 2> "$ERR"
+          code=$?
+          set -e
+          # Counts only. Nothing the model wrote is printed.
+          echo "exit=${code} model=${MODEL} turns=$(jq -r '.num_turns // "n/a"' "$OUT" 2>/dev/null || echo n/a) is_error=$(jq -r '.is_error // "n/a"' "$OUT" 2>/dev/null || echo n/a) err_bytes=$(wc -c < "$ERR")"
+          exit "$code"
+
+      - name: Finalise run
+        if: always()
+        env:
+          PREPOS_MCP_URL: ${{ secrets.PREPOS_MCP_URL }}
+          JUDGE_MCP_TOKEN: ${{ secrets.JUDGE_MCP_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set +x
+          case "$JOB_STATUS" in success) outcome=success;; cancelled) outcome=cancelled;; *) outcome=failure;; esac
+          base="${PREPOS_MCP_URL%/api/mcp}"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -m 30 -X POST "$base/api/judge/run-failed" \
+            -H "Authorization: Bearer $JUDGE_MCP_TOKEN" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg r "$RUN_ID" --arg o "$outcome" '{run_id:$r,outcome:$o}')" || echo 000)
+          echo "finalise outcome=${outcome} http=${code}"

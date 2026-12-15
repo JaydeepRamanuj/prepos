@@ -9,6 +9,7 @@ import { Prose } from "@/components/prose";
 import { QuestionActions, NextBar } from "@/components/question/actions";
 import { Clues } from "@/components/question/clues";
 import { AnswerGate } from "@/components/question/answer-gate";
+import { JudgeAnswerCard } from "@/components/judge/answer-card";
 import { NoteBox } from "@/components/question/note-box";
 import { copy } from "@/lib/copy";
 import { MockBar } from "@/components/question/mock-bar";
@@ -103,6 +104,9 @@ export default async function QuestionPage({ params }: PageProps<"/tracks/[track
           ))}
         </Clues>
       )}
+
+      {/* only the question (never the answer or explanation) goes to this client component, never the reference answer */}
+      <JudgeAnswerCard id={q.id} title={q.title} level={q.level} type={q.type} questionMd={q.question} />
 
       <AnswerGate id={q.id}>
         <section aria-labelledby="ans">

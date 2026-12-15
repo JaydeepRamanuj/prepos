@@ -1,6 +1,6 @@
 # Claude judge — implementation spec
 
-**Status:** planned, not built. This file is the spec; no app code exists yet. Decisions behind it: D-16 to D-19 in `docs/DECISIONS.md`.
+**Status:** phases 1 (backend), 2 (question-page UI) 3 (`/attempts`, queue, model select, nav link) 4 (mock batching, `/mock/results`) and 5 (copy-prompt fallback) are built. Phase 5 note: `JudgeAnswerCard` takes `id`, `title`, `level`, `type` and `questionMd`; the fallback card is hidden during a mock round for non-owners. Phase 2 note: `JudgeAnswerCard` takes only `id` and `title` (the spec's `questionMd`, `level` and `type` props were not needed). Decisions behind it: D-16 to D-19 in `docs/DECISIONS.md`.
 
 You type your own answer to a question. Claude, running on the owner's Claude subscription inside a GitHub Actions job (no Anthropic API key), scores it and writes feedback. The verdict is saved in Firestore and shown in the app. Only the owner can trigger judging. Everyone else gets a copy-prompt fallback.
 
@@ -483,6 +483,8 @@ Order matters: the sanitizer runs on the untrusted tree; Shiki's `style`/`class`
 ## 5. MCP server (`/api/mcp`)
 
 ### 5.1 Setup
+
+> **As built:** `src/app/api/mcp/route.ts` uses `McpServer` plus the SDK's `WebStandardStreamableHTTPServerTransport` (stateless, JSON responses) instead of `mcp-handler`. The sketch below shows the original plan. `mcp-handler` was dropped because its SDK Node transport (via `@hono/node-server`) overrides the global `Response`, which broke static generation on Vercel.
 
 ```ts
 // src/app/api/mcp/route.ts  (shape only)
@@ -1057,10 +1059,10 @@ Each phase ends with `npm run build` passing and a manual check (no test suite, 
 
 Where the approved plan left a detail open, this spec chose the conservative option. Change any of these deliberately.
 
-1. **Dependency versions.** `mcp-handler@1.0.7` + `@modelcontextprotocol/sdk@1.25.2` (the verified peer pair). The newer `mcp-handler@2.x` peers `@modelcontextprotocol/server`, a different package. `zod` major (3 vs 4) and the exact `mcp-handler` option names must be confirmed at install against the SDK's peer range.
+1. **Dependency versions.** `@modelcontextprotocol/sdk@1.25.2` with its `WebStandardStreamableHTTPServerTransport` (NOT `mcp-handler`: it pulls in the SDK Node transport, whose `@hono/node-server` replaces the global Response and broke the Vercel build). The newer `mcp-handler@2.x` peers `@modelcontextprotocol/server`, a different package. `zod` major (3 vs 4) and the exact `mcp-handler` option names must be confirmed at install against the SDK's peer range.
 2. **`Skill` tool and extra flags.** The spec adds `Skill` to `--allowedTools` and `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch"` to keep the model to the two MCP tools plus read-only built-ins. `--disallowedTools` is not on the headless docs page that was fetched; verify the flag and whether the skill loads without `Skill` allowed (section 7.3). `Read`/`Grep` stay available because read-only calls need no approval; the checked-out repo is public.
 3. **`--bare` is unusable** with the OAuth token (docs). So the run loads repo `.claude/` config; the repo must not contain hooks or `.mcp.json` that do anything surprising.
-4. **Claude Code version pin** in the workflow (`2.1.302`) is a placeholder to replace in phase 1.
+4. **Claude Code version pin** in the workflow is `2.1.332` (released 2026-11-24, over two weeks old). `--disallowedTools`, `--strict-mcp-config` and `--permission-mode dontAsk` exist in that version's `--help`; `--strict-mcp-config` was added to the workflow. Whether `Skill` can be dropped from `--allowedTools` is still untested (needs a real run).
 5. **Finalise step uses `always()`** instead of `failure() || cancelled()` (7.3).
 6. **Round cap.** The skill caps at 3 rounds of attempts (30 attempts) plus one further call for mock summaries. A queue longer than 30 stays `queued` and goes in the next send.
 7. **Owner-only rules.** The rules restrict attempt and mock creation to the owner's uid (placeholder in the rules text) instead of any signed-in user. Without it, other users could write unjudgeable attempts into their own subcollections.

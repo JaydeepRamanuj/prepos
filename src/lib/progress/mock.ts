@@ -7,6 +7,8 @@ export interface MockSession {
   titles: string[];
   startedAt: number;
   finished?: boolean;
+  /** Owner only: typed answers by question id. Local until Finish; abandoning a round writes nothing. */
+  answers?: Record<string, string>;
 }
 
 const KEY = "prepos-mock";
@@ -39,4 +41,14 @@ export function useMockFor(id: string) {
     if (index >= 0) setState({ session: s, index });
   }, [id]);
   return state;
+}
+
+/** Read-modify-write one typed answer so concurrent tabs/components don't clobber the session. */
+export function setMockAnswer(qid: string, text: string) {
+  const s = readMock();
+  if (!s || s.finished) return;
+  const answers = { ...(s.answers ?? {}) };
+  if (text) answers[qid] = text;
+  else delete answers[qid];
+  writeMock({ ...s, answers });
 }

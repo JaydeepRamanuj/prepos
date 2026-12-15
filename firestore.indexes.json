@@ -1,0 +1,18 @@
+{
+  "indexes": [
+    { "collectionGroup": "attempts", "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "runId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "attempts", "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "attempts", "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "claimedAt", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

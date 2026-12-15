@@ -1,11 +1,76 @@
 rules_version = '2';
 
-// Each signed-in user can read and write only their own progress document.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    function isUser(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
+    // The owner's Firebase uid. Not a secret, but must match JUDGE_OWNER_UID.
+    function isJudgeOwner(uid) {
+      return isUser(uid) && uid == 'REPLACE_WITH_OWNER_UID';
+    }
+
+    // Progress document (unchanged behaviour).
+    match /users/{uid} {
+      allow read, write: if isUser(uid);
+
+      match /attempts/{attemptId} {
+        allow read: if isUser(uid);
+
+        allow create: if isJudgeOwner(uid)
+          && attemptId.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['qid', 'answer', 'source', 'mockId', 'status', 'createdAt'])
+          && request.resource.data.keys().hasAll(['qid', 'answer', 'source', 'status', 'createdAt'])
+          && request.resource.data.status == 'queued'
+          && request.resource.data.qid is string
+          && request.resource.data.qid.matches('^[a-z0-9-]+/[a-z0-9-]+$')
+          && request.resource.data.answer is string
+          && request.resource.data.answer.size() >= 1
+          && request.resource.data.answer.size() <= 8000
+          && request.resource.data.source in ['single', 'mock']
+          && (request.resource.data.source == 'mock') == ('mockId' in request.resource.data)
+          && (!('mockId' in request.resource.data)
+              || (request.resource.data.mockId is string && request.resource.data.mockId.size() <= 40))
+          && request.resource.data.createdAt is int
+          && request.resource.data.createdAt <= request.time.toMillis() + 300000;
+
+        // Status, verdict and run changes are server-only.
+        allow update: if false;
+
+        allow delete: if isUser(uid) && resource.data.status in ['queued', 'judged', 'failed'];
+      }
+
+      match /mocks/{mockId} {
+        allow read: if isUser(uid);
+
+        allow create: if isJudgeOwner(uid)
+          && mockId.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['qids', 'skippedQids', 'startedAt', 'finishedAt', 'status'])
+          && request.resource.data.keys().hasAll(['qids', 'startedAt', 'status'])
+          && request.resource.data.status in ['open', 'finished']
+          && (request.resource.data.status == 'finished') == ('finishedAt' in request.resource.data)
+          && request.resource.data.qids is list
+          && request.resource.data.qids.size() >= 1
+          && request.resource.data.qids.size() <= 20
+          && request.resource.data.startedAt is int;
+
+        // Only before it is finished, and only to finish it.
+        allow update: if isJudgeOwner(uid)
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'finished'
+          && request.resource.data.finishedAt is int
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'finishedAt', 'skippedQids']);
+
+        allow delete: if false;
+      }
+
+      match /runs/{runId} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
