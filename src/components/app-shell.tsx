@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
-import { Bookmark, Home, Layers, LogIn, LogOut, Moon, Search, Shuffle, Sun, UserRound, Zap } from "lucide-react";
+import { Bookmark, ClipboardCheck, Home, Layers, LogIn, LogOut, Moon, Search, Shuffle, Sun, UserRound, Zap } from "lucide-react";
 import { useSearch } from "./search";
 import { useAuth } from "@/lib/progress/sync";
+import { useJudge } from "@/lib/judge/provider";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               </Button>
             ))}
+            <AttemptsLink variant="desktop" active={pathname.startsWith("/attempts")} />
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <Button variant="outline" onClick={open} aria-label="Search questions" className="h-9 justify-start px-2.5 text-ink-3 md:w-56">
@@ -57,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden md:inline">Search</span>
               <Kbd className="ml-auto hidden md:inline-flex">⌘K</Kbd>
             </Button>
+            <AttemptsLink variant="mobile" active={pathname.startsWith("/attempts")} />
             <ThemeToggle />
             <AccountMenu />
           </div>
@@ -89,6 +92,35 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
     </div>
+  );
+}
+
+/** Owner-only. Desktop: text link in the nav. Mobile: icon button in the header (the bottom nav is full). */
+function AttemptsLink({ variant, active }: { variant: "desktop" | "mobile"; active: boolean }) {
+  const { enabled, isOwner, queued } = useJudge();
+  if (!enabled || !isOwner) return null;
+  const n = queued.length;
+  const badge = n > 0 && (
+    <Badge variant="highlight" shape="pill" className="ml-1 px-1.5 tabular-nums">
+      {n}
+    </Badge>
+  );
+  if (variant === "desktop")
+    return (
+      <Button asChild variant="ghost" size="sm" className={cn("hidden text-[14px] md:inline-flex", active && "bg-sunken font-medium text-ink")}>
+        <Link href="/attempts" aria-current={active ? "page" : undefined}>
+          <ClipboardCheck aria-hidden /> Attempts
+          {badge}
+        </Link>
+      </Button>
+    );
+  return (
+    <Button asChild variant="ghost" size="icon" className="relative md:hidden">
+      <Link href="/attempts" aria-label={n > 0 ? `Attempts, ${n} queued` : "Attempts"}>
+        <ClipboardCheck aria-hidden />
+        {n > 0 && <Badge variant="highlight" shape="pill" className="absolute -right-0.5 -top-0.5 px-1 tabular-nums">{n}</Badge>}
+      </Link>
+    </Button>
   );
 }
 

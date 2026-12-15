@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ChevronLeft, Trash2 } from "lucide-react";
+import { qHref } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -57,7 +59,12 @@ export function AttemptsSheet({
               <Button variant="ghost" size="sm" onClick={() => setOpenId(null)} className="-ml-2 mb-3">
                 <ChevronLeft aria-hidden /> All attempts
               </Button>
-              <p className="text-[12.5px] text-ink-3">Your answer · {when(current.createdAt)}</p>
+              <p className="text-[12.5px] text-ink-3">
+                Your answer · {when(current.createdAt)} ·{" "}
+                <Link href={qHref(current.qid)} className="underline underline-offset-4">
+                  Go to question
+                </Link>
+              </p>
               <blockquote className="mt-1.5 whitespace-pre-wrap rounded-lg border-l-2 border-line-strong bg-sunken px-3 py-2.5 font-serif text-[15px] leading-relaxed">
                 {current.answer}
               </blockquote>
