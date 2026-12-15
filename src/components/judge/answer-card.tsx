@@ -13,7 +13,8 @@ import { LIMITS } from "@/lib/judge/types";
 import { useAuth } from "@/lib/progress/sync";
 import { useProgress } from "@/lib/progress/store";
 import { readMock, setMockAnswer, useMockFor } from "@/lib/progress/mock";
-import { toKey } from "@/lib/content/types";
+import { toKey, type Level, type QuestionType } from "@/lib/content/types";
+import { FallbackCard } from "./fallback-card";
 import { AttemptsSheet } from "./attempts-sheet";
 import { StatusChip } from "./status-chip";
 
@@ -21,9 +22,21 @@ type Phase = "idle" | "saving" | "sending";
 
 /**
  * Receives only the question text, never the reference answer or explanation.
- * Owner variant only; the copy-prompt fallback for everyone else is phase 5.
+ * Owner variant here; everyone else gets FallbackCard (copy prompt, no reference answer).
  */
-export function JudgeAnswerCard({ id, title }: { id: string; title: string }) {
+export function JudgeAnswerCard({
+  id,
+  title,
+  level,
+  type,
+  questionMd,
+}: {
+  id: string;
+  title: string;
+  level: Level;
+  type: QuestionType;
+  questionMd: string;
+}) {
   const { user } = useAuth();
   const { enabled, isOwner, ready, byQid, queued } = useJudge();
   const hydrated = useProgress((s) => s.hydrated);
@@ -44,7 +57,10 @@ export function JudgeAnswerCard({ id, title }: { id: string; title: string }) {
     } catch {}
   }, [draftKey]);
 
-  if (!enabled || !isOwner || !hydrated || !user) return null;
+  if (!enabled) return null;
+  // Signed-out and non-owner: copy-prompt fallback (nothing saved). Hidden during a mock round.
+  if (!isOwner || !user) return mock ? null : <FallbackCard level={level} type={type} questionMd={questionMd} />;
+  if (!hydrated) return null;
   if (mock) return <MockAnswerBox id={id} />;
 
   const mine = byQid(id); // newest first
