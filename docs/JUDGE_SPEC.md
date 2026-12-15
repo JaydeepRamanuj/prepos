@@ -1,6 +1,6 @@
 # Claude judge — implementation spec
 
-**Status:** planned, not built. This file is the spec; no app code exists yet. Decisions behind it: D-16 to D-19 in `docs/DECISIONS.md`.
+**Status:** phase 1 (backend, rules, MCP, skill, workflow) is built; phases 2–5 (UI) are planned. Decisions behind it: D-16 to D-19 in `docs/DECISIONS.md`.
 
 You type your own answer to a question. Claude, running on the owner's Claude subscription inside a GitHub Actions job (no Anthropic API key), scores it and writes feedback. The verdict is saved in Firestore and shown in the app. Only the owner can trigger judging. Everyone else gets a copy-prompt fallback.
 
@@ -1060,7 +1060,7 @@ Where the approved plan left a detail open, this spec chose the conservative opt
 1. **Dependency versions.** `mcp-handler@1.0.7` + `@modelcontextprotocol/sdk@1.25.2` (the verified peer pair). The newer `mcp-handler@2.x` peers `@modelcontextprotocol/server`, a different package. `zod` major (3 vs 4) and the exact `mcp-handler` option names must be confirmed at install against the SDK's peer range.
 2. **`Skill` tool and extra flags.** The spec adds `Skill` to `--allowedTools` and `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch"` to keep the model to the two MCP tools plus read-only built-ins. `--disallowedTools` is not on the headless docs page that was fetched; verify the flag and whether the skill loads without `Skill` allowed (section 7.3). `Read`/`Grep` stay available because read-only calls need no approval; the checked-out repo is public.
 3. **`--bare` is unusable** with the OAuth token (docs). So the run loads repo `.claude/` config; the repo must not contain hooks or `.mcp.json` that do anything surprising.
-4. **Claude Code version pin** in the workflow (`2.1.302`) is a placeholder to replace in phase 1.
+4. **Claude Code version pin** in the workflow is `2.1.332` (released 2026-11-24, over two weeks old). `--disallowedTools`, `--strict-mcp-config` and `--permission-mode dontAsk` exist in that version's `--help`; `--strict-mcp-config` was added to the workflow. Whether `Skill` can be dropped from `--allowedTools` is still untested (needs a real run).
 5. **Finalise step uses `always()`** instead of `failure() || cancelled()` (7.3).
 6. **Round cap.** The skill caps at 3 rounds of attempts (30 attempts) plus one further call for mock summaries. A queue longer than 30 stays `queued` and goes in the next send.
 7. **Owner-only rules.** The rules restrict attempt and mock creation to the owner's uid (placeholder in the rules text) instead of any signed-in user. Without it, other users could write unjudgeable attempts into their own subcollections.
