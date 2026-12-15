@@ -484,6 +484,8 @@ Order matters: the sanitizer runs on the untrusted tree; Shiki's `style`/`class`
 
 ### 5.1 Setup
 
+> **As built:** `src/app/api/mcp/route.ts` uses `McpServer` plus the SDK's `WebStandardStreamableHTTPServerTransport` (stateless, JSON responses) instead of `mcp-handler`. The sketch below shows the original plan. `mcp-handler` was dropped because its SDK Node transport (via `@hono/node-server`) overrides the global `Response`, which broke static generation on Vercel.
+
 ```ts
 // src/app/api/mcp/route.ts  (shape only)
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
@@ -1057,7 +1059,7 @@ Each phase ends with `npm run build` passing and a manual check (no test suite, 
 
 Where the approved plan left a detail open, this spec chose the conservative option. Change any of these deliberately.
 
-1. **Dependency versions.** `mcp-handler@1.0.7` + `@modelcontextprotocol/sdk@1.25.2` (the verified peer pair). The newer `mcp-handler@2.x` peers `@modelcontextprotocol/server`, a different package. `zod` major (3 vs 4) and the exact `mcp-handler` option names must be confirmed at install against the SDK's peer range.
+1. **Dependency versions.** `@modelcontextprotocol/sdk@1.25.2` with its `WebStandardStreamableHTTPServerTransport` (NOT `mcp-handler`: it pulls in the SDK Node transport, whose `@hono/node-server` replaces the global Response and broke the Vercel build). The newer `mcp-handler@2.x` peers `@modelcontextprotocol/server`, a different package. `zod` major (3 vs 4) and the exact `mcp-handler` option names must be confirmed at install against the SDK's peer range.
 2. **`Skill` tool and extra flags.** The spec adds `Skill` to `--allowedTools` and `--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch"` to keep the model to the two MCP tools plus read-only built-ins. `--disallowedTools` is not on the headless docs page that was fetched; verify the flag and whether the skill loads without `Skill` allowed (section 7.3). `Read`/`Grep` stay available because read-only calls need no approval; the checked-out repo is public.
 3. **`--bare` is unusable** with the OAuth token (docs). So the run loads repo `.claude/` config; the repo must not contain hooks or `.mcp.json` that do anything surprising.
 4. **Claude Code version pin** in the workflow is `2.1.332` (released 2026-11-24, over two weeks old). `--disallowedTools`, `--strict-mcp-config` and `--permission-mode dontAsk` exist in that version's `--help`; `--strict-mcp-config` was added to the workflow. Whether `Skill` can be dropped from `--allowedTools` is still untested (needs a real run).
