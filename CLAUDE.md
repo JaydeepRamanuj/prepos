@@ -48,9 +48,9 @@ The full reasoning (options considered, trade-offs) for each is in `docs/DECISIO
 - **No SSR of personal data:** components read `useProgress((s) => s.hydrated && …)` so server HTML and first client render match.
 - Content is authored in-repo, so rendered HTML is trusted (`Prose` uses `dangerouslySetInnerHTML`).
 
-## Claude judge (spec in `docs/JUDGE_SPEC.md`) — phases 1–3 built, phases 4–5 planned
+## Claude judge (spec in `docs/JUDGE_SPEC.md`) — phases 1–4 built, phase 5 planned
 
-Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Phase 1 (backend, rules, MCP, skill, workflow) phase 2 (question-page card, drawer, `sheet.tsx`, `client.ts`, `provider.tsx`, `prefs.ts`, `config.ts`) and phase 3 (`/attempts`, `queue-panel.tsx`, `attempts-view.tsx`, owner-only nav link with queued badge) exist; `/mock/results`, mock batching and `prompt.ts` do not yet.**
+Owner types an answer; Claude (owner's subscription, run by GitHub Actions) scores it; verdicts are stored in Firestore. Read the spec and D-16 to D-19 before touching any of this. **Phase 1 (backend, rules, MCP, skill, workflow) phase 2 (question-page card, drawer, `sheet.tsx`, `client.ts`, `provider.tsx`, `prefs.ts`, `config.ts`) and phase 3 (`/attempts`, `queue-panel.tsx`, `attempts-view.tsx`, owner-only nav link with queued badge) and phase 4 (mock answers in `MockSession.answers`, batch `finishMock`, `/mock/results` with `mock-results.tsx`) exist; `prompt.ts` and the copy-prompt fallback do not yet.**
 
 - Routes: `/attempts` (queue, judged answers, weak answers) · `/mock/results?id=…` (live round results) · `POST /api/judge/trigger` (Firebase ID token, owner only) · `POST /api/judge/run-failed` (MCP bearer token) · `/api/mcp` (MCP server with `get_pending_attempts` and `save_verdicts`).
 - Files: `src/lib/judge/` (types, scoring, schema, render, `server/*`, client, provider), `src/components/judge/`, `src/components/ui/sheet.tsx`, `.claude/skills/prepos-judge/SKILL.md`, `.github/workflows/judge.yml`, `firestore.indexes.json`.

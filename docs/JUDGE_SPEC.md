@@ -1,6 +1,6 @@
 # Claude judge — implementation spec
 
-**Status:** phases 1 (backend), 2 (question-page UI) and 3 (`/attempts`, queue, model select, nav link) are built; phases 4–5 are planned. Phase 2 note: `JudgeAnswerCard` takes only `id` and `title` (the spec's `questionMd`, `level` and `type` props were not needed). Decisions behind it: D-16 to D-19 in `docs/DECISIONS.md`.
+**Status:** phases 1 (backend), 2 (question-page UI) 3 (`/attempts`, queue, model select, nav link) and 4 (mock batching, `/mock/results`) are built; phase 5 is planned. Phase 2 note: `JudgeAnswerCard` takes only `id` and `title` (the spec's `questionMd`, `level` and `type` props were not needed). Decisions behind it: D-16 to D-19 in `docs/DECISIONS.md`.
 
 You type your own answer to a question. Claude, running on the owner's Claude subscription inside a GitHub Actions job (no Anthropic API key), scores it and writes feedback. The verdict is saved in Firestore and shown in the app. Only the owner can trigger judging. Everyone else gets a copy-prompt fallback.
 

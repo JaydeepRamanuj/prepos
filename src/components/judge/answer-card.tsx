@@ -12,6 +12,7 @@ import { useJudge } from "@/lib/judge/provider";
 import { LIMITS } from "@/lib/judge/types";
 import { useAuth } from "@/lib/progress/sync";
 import { useProgress } from "@/lib/progress/store";
+import { readMock, setMockAnswer, useMockFor } from "@/lib/progress/mock";
 import { toKey } from "@/lib/content/types";
 import { AttemptsSheet } from "./attempts-sheet";
 import { StatusChip } from "./status-chip";
@@ -30,6 +31,7 @@ export function JudgeAnswerCard({ id, title }: { id: string; title: string }) {
   const seen = useJudgePrefs((s) => s.seen);
   const markSeen = useJudgePrefs((s) => s.markSeen);
 
+  const mock = useMockFor(id);
   const draftKey = `prepos-draft:${toKey(id)}`;
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -43,6 +45,7 @@ export function JudgeAnswerCard({ id, title }: { id: string; title: string }) {
   }, [draftKey]);
 
   if (!enabled || !isOwner || !hydrated || !user) return null;
+  if (mock) return <MockAnswerBox id={id} />;
 
   const mine = byQid(id); // newest first
   const latest = mine[0];
@@ -172,6 +175,38 @@ export function JudgeAnswerCard({ id, title }: { id: string; title: string }) {
         initialId={sheet.id}
         title={title}
       />
+    </section>
+  );
+}
+
+/** During a mock round: textarea only. Answers stay in the session until Finish. */
+function MockAnswerBox({ id }: { id: string }) {
+  const [text, setText] = useState(() => readMock()?.answers?.[id] ?? "");
+  const over = text.length > LIMITS.answerMax;
+  return (
+    <section aria-labelledby="your-answer" className="mt-8">
+      <Card className="gap-3 px-5 py-4 shadow-none">
+        <h2 id="your-answer" className="text-[15px] font-semibold">
+          Your answer
+        </h2>
+        <Textarea
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setMockAnswer(id, e.target.value); // synchronous: nothing is lost if you hit Next immediately
+          }}
+          rows={6}
+          placeholder="Type your answer the way you'd say it…"
+          aria-label="Your answer"
+          className="min-h-32 font-serif text-[16px] leading-relaxed"
+        />
+        <div className="flex items-center justify-between text-[12.5px]">
+          <span className="text-ink-3">Saved for review when you finish</span>
+          <span className={over ? "text-destructive" : "text-ink-3"} aria-live="polite">
+            {text.length} / {LIMITS.answerMax}
+          </span>
+        </div>
+      </Card>
     </section>
   );
 }

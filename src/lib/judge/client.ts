@@ -1,6 +1,6 @@
 "use client";
 
-import { collection, deleteDoc, doc, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, setDoc, writeBatch } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { firestore } from "@/lib/firebase/client";
 import type { Attempt } from "./types";
@@ -79,4 +79,42 @@ export async function triggerJudge(user: User, model: "opus" | "sonnet"): Promis
   } catch {
     return { ok: false, code: "NETWORK" };
   }
+}
+
+/**
+ * Finish a mock round: one batch with the mock doc (finished) and one queued attempt
+ * per answered question. Returns the mock id. The caller triggers the judge once.
+ */
+export async function finishMock(
+  uid: string,
+  qids: string[],
+  answers: Record<string, string>,
+  startedAt: number,
+): Promise<string> {
+  const db = firestore();
+  if (!db) throw new Error("no firestore");
+  const answered = qids.filter((q) => answers[q]?.trim());
+  const skipped = qids.filter((q) => !answers[q]?.trim());
+  const mockRef = doc(collection(db, "users", uid, "mocks"));
+  const batch = writeBatch(db);
+  batch.set(mockRef, {
+    qids,
+    ...(skipped.length ? { skippedQids: skipped } : {}),
+    startedAt,
+    finishedAt: Date.now(),
+    status: "finished",
+  });
+  const now = Date.now();
+  for (const q of answered) {
+    batch.set(doc(collection(db, "users", uid, "attempts")), {
+      qid: q,
+      answer: answers[q].trim().slice(0, 8000),
+      source: "mock",
+      mockId: mockRef.id,
+      status: "queued",
+      createdAt: now,
+    });
+  }
+  await batch.commit();
+  return mockRef.id;
 }
